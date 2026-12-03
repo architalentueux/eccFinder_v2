@@ -44,6 +44,8 @@ def read_genome_alignments(file_prefix,align_path,min_qlen,min_aln, overwrite_fi
 		        "allmatch": int(parts[9]),
                 "blockmatch": int(parts[10]),
                 }
+                if int(parts[11]) < 0:
+                    continue
                 if min_aln is not None and resultss['rdis'] < min_aln:
                     n_primary=n_primary+1
                     continue
@@ -171,7 +173,7 @@ def run_filterBED(file_prefix,output_path, align_path,min_read,min_bound,min_cov
         #cmd1 = "cat "+ output_path +file_prefix+".paf.bed.tmp1"
         cmd1 = "cat "+ output_path +file_prefix+".paf.bed.txt"
         cmd2 = "awk '$10>0'| sort -k7,7 -k9,9 | groupBy -g 1,2,3,7,9 -c 7 -o count |awk '$6>1'"
-        cmd3 = "bedtools sort |groupBy -g 1,2,3 -c 4,6 -o count_distinct,sum -nonamecheck|awk '$4>2' > " +output_path +file_prefix+".paf.bed.tmp2"
+        cmd3 = "bedtools sort |groupBy -g 1,2,3 -c 4,6 -o count_distinct,sum -nonamecheck|awk '$4>1' > " +output_path +file_prefix+".paf.bed.tmp2"
         sub = "{inS} |{group}|{bed} ".format(inS=cmd1, group=cmd2, bed=cmd3)
         ps = subprocess.Popen(sub,shell=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         output = ps.communicate()[0]
@@ -381,13 +383,19 @@ def main():
     min_aln = args.a
     #############################################################################################################################################
     ################## Where you w  nt to launch alignments##################################################################
+
+    log("INFO", "Trimm adaptators")
+    run_Porechop(file_prefix, query_file, peak_path, overwrite_files)
+    log("INFO", "Trimmed adaptators")
+    query_fileporechop = os.path.join(peak_path, f"{file_prefix}.fastq")
+
     # Align the query raw read to the reference.
     log("INFO", "Align the query raw read to the reference.")
     mm2_params = mm2_default
     mm2_params += " -t " + str(num_threads)
     mapont_aligner_path = "minimap2"
     log("INFO", "Mapping the query raw read to the reference genome")
-    map_all = Minimap2Aligner(idx_file, [query_file], mapont_aligner_path, mm2_params, align_path + file_prefix,
+    map_all = Minimap2Aligner(idx_file, [query_fileporechop], mapont_aligner_path, mm2_params, align_path + file_prefix,
                               in_overwrite=overwrite_files)
     print(map_all)
     map_all.run_aligner()
@@ -399,10 +407,7 @@ def main():
     # Splitting into unit sequences of each tandem repeat for a long read
     log("INFO", "Detecting tandem repeat pattern from long reads")
     log("INFO", "./test_eccfinder.py")
-    log("INFO", "Trimm adaptators")
-    run_Porechop(file_prefix, query_file, peak_path, overwrite_files)
-    log("INFO", "Trimmed adaptators")
-    query_fileporechop = os.path.join(peak_path, f"{file_prefix}.fastq")
+
     run_TideHunter(file_prefix, query_fileporechop, peak_path, num_threads, max_divergence, min_period_size, num_copies,
                    overwrite_files)
     ######################################################################################
